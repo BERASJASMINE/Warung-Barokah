@@ -1,3 +1,8 @@
+
+
+
+Ikon HTML
+sistem_kasir_inventaris_warung-scanner-fix-v5
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -1079,6 +1084,91 @@
       }
     }
 
+
+    .gs-sync-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: #f0fdfa;
+      border: 1px solid #99f6e4;
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      font-size: 12px;
+    }
+    .gs-sync-status {
+      font-weight: 800;
+      color: #0f766e;
+    }
+    .gs-sync-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .btn-sync {
+      padding: 7px 11px;
+      border-radius: 8px;
+      border: 1px solid #0f766e;
+      background: #fff;
+      color: #0f766e;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .btn-sync.primary {
+      background: #0f766e;
+      color: #fff;
+    }
+    @media (max-width: 640px) {
+      .container {
+        padding: 10px;
+      }
+      .topbar {
+        padding: 10px 12px;
+      }
+      .store-brand h1 {
+        font-size: 14px;
+      }
+      .nav-btn {
+        padding: 7px 10px;
+        font-size: 11px;
+      }
+      .search-row {
+        flex-direction: column;
+      }
+      .search-row .btn-scan {
+        width: 100%;
+      }
+      .row-2 {
+        grid-template-columns: 1fr;
+      }
+      .product-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 8px;
+      }
+      .prod-card {
+        padding: 10px;
+      }
+      .prod-price {
+        font-size: 13px;
+      }
+      .label-sheet-preview {
+        grid-template-columns: 1fr;
+        max-height: 45vh;
+      }
+      table {
+        font-size: 11px;
+      }
+      th, td {
+        padding: 8px 6px;
+      }
+      .opname-input {
+        width: 64px;
+      }
+    }
+
   </style>
 </head>
 <body>
@@ -1466,7 +1556,111 @@
             <label for="cfgSheetUrl">URL Google Apps Script (Opsional Backup Otomatis)</label>
             <input type="url" id="cfgSheetUrl" placeholder="https://script.google.com/macros/s/.../exec" />
           </div>
+                    <div class="gs-sync-bar" id="gsSyncBar">
+            <div>
+              <div class="gs-sync-status" id="gsSyncStatusText">☁️ GS: Belum dihubungkan</div>
+              <div style="font-size:11px; color:var(--muted);" id="gsLastSyncText">Isi URL Google Apps Script lalu tarik/kirim data agar HP &amp; Laptop sinkron.</div>
+            </div>
+            <div class="gs-sync-actions">
+              <button type="button" class="btn-sync primary" onclick="pullFromGoogleSheet(true)">⬇️ Tarik Data GS</button>
+              <button type="button" class="btn-sync" onclick="pushFullStateToGoogleSheet(true)">⬆️ Kirim Semua ke GS</button>
+            </div>
+          </div>
+
+          <div class="field" style="display:flex; align-items:center; gap:8px;">
+            <input type="checkbox" id="cfgAutoPullOnLoad" checked style="width:16px; height:16px; accent-color:var(--primary);" onchange="saveStoreSettings(true)" />
+            <label for="cfgAutoPullOnLoad" style="margin-bottom:0; cursor:pointer;">Otomatis tarik data terbaru dari Google Sheet saat aplikasi dibuka (HP &amp; Laptop)</label>
+          </div>
+
           <button type="button" class="btn-primary" onclick="saveStoreSettings()">Simpan Pengaturan</button>
+
+          <details style="margin-top:12px; background:#f8fafc; border:1px solid var(--border); border-radius:10px; padding:10px 12px; font-size:11px;">
+            <summary style="font-weight:800; color:#0f766e; cursor:pointer;">📄 Lihat Kode Google Apps Script (doGet + doPost Sinkron Lengkap)</summary>
+            <p style="margin-top:8px; color:var(--muted); line-height:1.45;">
+              Salin kode ini ke <b>Extensions &rarr; Apps Script</b> di Google Sheet kamu, lalu <b>Deploy &rarr; New deployment &rarr; Web app</b> (Execute as: <b>Me</b>, Who has access: <b>Anyone</b>).
+            </p>
+            <pre style="margin-top:8px; background:#0f172a; color:#e2e8f0; padding:10px; border-radius:8px; overflow-x:auto; font-size:10px; line-height:1.4;">function doGet(e) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName("STATE_JSON") || ss.insertSheet("STATE_JSON");
+  var raw = sh.getRange("A1").getValue();
+  var updatedAt = sh.getRange("B1").getValue() || "";
+  var out = { ok: true, updatedAt: updatedAt, state: null };
+  if (raw) {
+    try { out.state = JSON.parse(raw); } catch (err) { out.state = null; }
+  }
+  return ContentService.createTextOutput(JSON.stringify(out))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var shState = ss.getSheetByName("STATE_JSON") || ss.insertSheet("STATE_JSON");
+  var body = {};
+  try { body = JSON.parse(e.postData.contents || "{}"); } catch (err) {}
+
+  var now = new Date();
+  if (body.fullState) {
+    shState.getRange("A1").setValue(JSON.stringify(body.fullState));
+    shState.getRange("B1").setValue(now.toISOString());
+    writeSummarySheets(ss, body.fullState);
+  }
+
+  var shLog = ss.getSheetByName("LOG_TRANSAKSI") || ss.insertSheet("LOG_TRANSAKSI");
+  if (shLog.getLastRow() === 0) {
+    shLog.appendRow(["Waktu", "Jenis", "ID/Kode", "Rincian", "Qty", "Nominal", "Laba", "Catatan"]);
+  }
+  shLog.appendRow([
+    body.waktu || now.toLocaleString("id-ID"),
+    body.jenis || "UPDATE",
+    body.transaksiId || body.kode || "",
+    body.rincian || body.namaBarang || body.catatan || "",
+    body.qty || body.qtyMasuk || body.totalQty || body.jumlahBarang || 0,
+    body.totalBayar || body.hargaModal || 0,
+    body.laba || 0,
+    body.supplier || body.keterangan || ""
+  ]);
+
+  return ContentService.createTextOutput(JSON.stringify({ ok: true, savedAt: now.toISOString() }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function writeSummarySheets(ss, st) {
+  if (!st) return;
+  if (Array.isArray(st.products)) {
+    var shP = ss.getSheetByName("MASTER_BARANG") || ss.insertSheet("MASTER_BARANG");
+    shP.clearContents();
+    shP.appendRow(["ID", "Kode", "Nama Barang", "Kategori", "Modal", "Harga Jual", "Stok"]);
+    st.products.forEach(function(p) {
+      shP.appendRow([p.id, p.code, p.name, p.category, p.cost, p.price, p.stock]);
+    });
+  }
+  if (Array.isArray(st.stockInLogs)) {
+    var shIn = ss.getSheetByName("BARANG_MASUK") || ss.insertSheet("BARANG_MASUK");
+    shIn.clearContents();
+    shIn.appendRow(["Waktu", "Kode", "Nama Barang", "Qty Masuk", "Harga Beli", "Supplier"]);
+    st.stockInLogs.forEach(function(l) {
+      shIn.appendRow([l.time, l.code, l.name, l.qty, l.cost, l.supplier]);
+    });
+  }
+  if (Array.isArray(st.stockOutLogs)) {
+    var shOut = ss.getSheetByName("BARANG_KELUAR_KASIR") || ss.insertSheet("BARANG_KELUAR_KASIR");
+    shOut.clearContents();
+    shOut.appendRow(["ID", "Waktu", "Jenis", "Rincian", "Qty", "Total", "Laba"]);
+    st.stockOutLogs.forEach(function(l) {
+      shOut.appendRow([l.id || "", l.time, l.type, l.itemsText, l.qty, l.total || 0, l.profit || 0]);
+    });
+  }
+  if (Array.isArray(st.opnameLogs)) {
+    var shOp = ss.getSheetByName("STOK_OPNAME") || ss.insertSheet("STOK_OPNAME");
+    shOp.clearContents();
+    shOp.appendRow(["Waktu", "Jumlah Barang", "Catatan"]);
+    st.opnameLogs.forEach(function(l) {
+      shOp.appendRow([l.time, l.count, l.notes]);
+    });
+  }
+}</pre>
+          </details>
+
 
           <hr style="border:none; border-top:1px solid var(--border); margin:16px 0;" />
 
@@ -1762,15 +1956,107 @@
       }, 2800);
     }
 
+    var lastGsSyncTime = "";
+
+    function updateGsStatusUI(msg, sub) {
+      var stEl = document.getElementById("gsSyncStatusText");
+      var subEl = document.getElementById("gsLastSyncText");
+      if (stEl && msg) stEl.textContent = msg;
+      if (subEl && sub) subEl.textContent = sub;
+    }
+
+    function buildFullSyncState() {
+      return {
+        settings: appState.settings,
+        products: appState.products,
+        stockInLogs: appState.stockInLogs,
+        stockOutLogs: appState.stockOutLogs,
+        opnameLogs: appState.opnameLogs
+      };
+    }
+
     function syncToGoogleSheet(payload) {
-      var url = (appState.settings.sheetUrl || "").trim();
-      if (!url) return;
+      var url = (appState.settings && appState.settings.sheetUrl ? appState.settings.sheetUrl : "").trim();
+      if (!url) {
+        updateGsStatusUI("☁️ GS: URL belum diisi", "Simpan data tersimpan lokal; isi URL Google Apps Script untuk sinkron HP & Laptop.");
+        return;
+      }
+      var bodyObj = Object.assign({}, payload || {}, {
+        fullState: buildFullSyncState(),
+        clientTime: new Date().toISOString()
+      });
+      updateGsStatusUI("☁️ GS: Mengirim data...", "Menyimpan log & state lengkap ke Google Sheet...");
       fetch(url, {
         method: "POST",
         mode: "no-cors",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify(payload)
-      }).catch(function() {});
+        body: JSON.stringify(bodyObj)
+      })
+      .then(function() {
+        lastGsSyncTime = getNowString();
+        updateGsStatusUI("☁️ GS: Tersinkron (" + lastGsSyncTime + ")", "Semua perubahan & riwayat terkirim ke Google Sheet.");
+      })
+      .catch(function() {
+        updateGsStatusUI("⚠️ GS: Gagal kirim (cek koneksi/URL)", "Data tetap aman di perangkat ini.");
+      });
+    }
+
+    function pushFullStateToGoogleSheet(showMsg) {
+      var url = (appState.settings && appState.settings.sheetUrl ? appState.settings.sheetUrl : "").trim();
+      if (!url) {
+        if (showMsg) showToast("Isi URL Google Apps Script terlebih dahulu!");
+        return;
+      }
+      syncToGoogleSheet({
+        jenis: "SINKRON_PENUH",
+        waktu: getNowString(),
+        rincian: "Sinkronisasi master barang, stok masuk, keluar/kasir & opname",
+        qty: appState.products.length
+      });
+      if (showMsg) showToast("⬆️ Mengirim seluruh data ke Google Sheet...");
+    }
+
+    function pullFromGoogleSheet(showMsg) {
+      var url = (appState.settings && appState.settings.sheetUrl ? appState.settings.sheetUrl : "").trim();
+      if (!url) {
+        updateGsStatusUI("☁️ GS: URL belum diisi", "Masukkan URL Web App Google Apps Script di pengaturan.");
+        if (showMsg) showToast("URL Google Apps Script belum diisi!");
+        return;
+      }
+      updateGsStatusUI("☁️ GS: Menarik data...", "Mengambil data terbaru dari Google Sheet...");
+      fetch(url + (url.indexOf("?") === -1 ? "?action=pull&t=" : "&action=pull&t=") + Date.now(), {
+        method: "GET"
+      })
+      .then(function(res) { return res.json(); })
+      .then(function(data) {
+        if (data && data.ok && data.state && Array.isArray(data.state.products)) {
+          var keepUrl = appState.settings.sheetUrl;
+          var keepAutoPull = appState.settings.autoPullOnLoad;
+          appState.products = data.state.products;
+          appState.stockInLogs = Array.isArray(data.state.stockInLogs) ? data.state.stockInLogs : [];
+          appState.stockOutLogs = Array.isArray(data.state.stockOutLogs) ? data.state.stockOutLogs : [];
+          appState.opnameLogs = Array.isArray(data.state.opnameLogs) ? data.state.opnameLogs : [];
+          if (data.state.settings) {
+            appState.settings = Object.assign({}, appState.settings, data.state.settings);
+          }
+          appState.settings.sheetUrl = keepUrl;
+          if (typeof keepAutoPull === "boolean") {
+            appState.settings.autoPullOnLoad = keepAutoPull;
+          }
+          saveState();
+          renderAll();
+          lastGsSyncTime = getNowString();
+          updateGsStatusUI("☁️ GS: Sinkron (" + lastGsSyncTime + ")", "Data ditarik dari Google Sheet (" + appState.products.length + " barang).");
+          if (showMsg) showToast("✅ Data berhasil ditarik & disinkronkan dari Google Sheet!");
+        } else {
+          updateGsStatusUI("☁️ GS: Belum ada data STATE_JSON", "Klik 'Kirim Semua ke GS' untuk mengunggah data awal.");
+          if (showMsg) showToast("Belum ada data tersimpan di GS. Klik 'Kirim Semua ke GS' dulu.");
+        }
+      })
+      .catch(function() {
+        updateGsStatusUI("⚠️ GS: Gagal tarik data", "Pastikan Web App GS di-deploy 'Anyone' & punya fungsi doGet.");
+        if (showMsg) showToast("Gagal menarik data dari GS. Cek deployment Web App.");
+      });
     }
 
     // Navigasi Tab
@@ -2882,14 +3168,22 @@
       showToast("Barang dihapus dari daftar.");
     }
 
-    function saveStoreSettings() {
+    function saveStoreSettings(silent) {
+      var prevUrl = (appState.settings && appState.settings.sheetUrl) ? appState.settings.sheetUrl : "";
       appState.settings.storeName = document.getElementById("cfgStoreName").value.trim() || "AL FARAZ BERKAH JAYA";
       appState.settings.storeAddress = document.getElementById("cfgStoreAddress").value.trim() || "Terima Kasih Telah Berbelanja";
       appState.settings.lowStockLimit = parseInt(document.getElementById("cfgLowStock").value, 10) || 5;
       appState.settings.sheetUrl = document.getElementById("cfgSheetUrl").value.trim();
+      var autoPullEl = document.getElementById("cfgAutoPullOnLoad");
+      appState.settings.autoPullOnLoad = autoPullEl ? !!autoPullEl.checked : true;
       saveState();
       renderAll();
-      showToast("Pengaturan warung disimpan!");
+      if (!silent) {
+        showToast("Pengaturan warung disimpan!");
+        if (appState.settings.sheetUrl && appState.settings.sheetUrl !== prevUrl) {
+          pullFromGoogleSheet(false);
+        }
+      }
     }
 
     function exportDataJSON() {
@@ -2971,6 +3265,15 @@
       renderStockOutHistory();
       renderOpnameTable();
       renderMasterProducts();
+      var autoPullEl = document.getElementById("cfgAutoPullOnLoad");
+      if (autoPullEl) {
+        autoPullEl.checked = (appState.settings.autoPullOnLoad !== false);
+      }
+      if (!(appState.settings && appState.settings.sheetUrl && appState.settings.sheetUrl.trim())) {
+        updateGsStatusUI("☁️ GS: URL belum diisi", "Isi URL Google Apps Script untuk menyinkronkan HP & Laptop.");
+      } else if (!lastGsSyncTime) {
+        updateGsStatusUI("☁️ GS: Terhubung", "Siap tarik/kirim data ke Google Sheet.");
+      }
     }
 
     
@@ -3107,6 +3410,10 @@
     // Jalankan Aplikasi
     loadState();
     renderAll();
+    if (appState.settings && appState.settings.sheetUrl && appState.settings.autoPullOnLoad !== false) {
+      pullFromGoogleSheet(false);
+    }
   </script>
 </body>
 </html>
+Diproses dan dianalisis dalam kode
