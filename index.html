@@ -962,15 +962,25 @@
         padding: 0 !important;
         min-height: auto !important;
       }
-      body > *:not(#receiptModal) {
+      body > *:not(#receiptModal):not(#priceLabelModal) {
         display: none !important;
       }
-      #receiptModal {
-        display: block !important;
+      body.printing-label > #receiptModal,
+      body:not(.printing-label) > #priceLabelModal {
+        display: none !important;
+      }
+      #receiptModal,
+      #priceLabelModal {
         position: static !important;
         background: #fff !important;
         padding: 0 !important;
         margin: 0 !important;
+      }
+      body:not(.printing-label) #receiptModal.open {
+        display: block !important;
+      }
+      body.printing-label #priceLabelModal.open {
+        display: block !important;
       }
       .receipt-paper {
         box-shadow: none !important;
@@ -985,6 +995,90 @@
         display: none !important;
       }
     }
+
+    /* Modal & Kartu Label Harga */
+    .label-sheet-preview {
+      background: #f8fafc;
+      border: 1px dashed #cbd5e1;
+      border-radius: 12px;
+      padding: 12px;
+      max-height: 55vh;
+      overflow-y: auto;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .price-label-card {
+      background: #fff;
+      border: 1.5px solid #0f172a;
+      border-radius: 6px;
+      padding: 8px 10px;
+      color: #000;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 3px;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    .pl-store {
+      font-size: 9px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: #334155;
+      border-bottom: 1px dashed #cbd5e1;
+      padding-bottom: 2px;
+    }
+    .pl-name {
+      font-size: 12px;
+      font-weight: 800;
+      line-height: 1.2;
+      color: #0f172a;
+      margin-top: 2px;
+    }
+    .pl-price {
+      font-size: 16px;
+      font-weight: 900;
+      color: #000;
+      margin-top: 2px;
+    }
+    .pl-code {
+      font-size: 10px;
+      font-family: "Courier New", Courier, monospace;
+      color: #475569;
+    }
+    @media print {
+      body.printing-label .label-sheet-preview {
+        max-height: none !important;
+        overflow: visible !important;
+        background: #fff !important;
+        border: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        grid-template-columns: repeat(2, 1fr) !important;
+        gap: 6px !important;
+      }
+      body.printing-label .price-label-card {
+        border: 1px solid #000 !important;
+        box-shadow: none !important;
+      }
+      body.printing-label #priceLabelModal .card > h2,
+      body.printing-label #priceLabelModal .card > p,
+      body.printing-label #priceLabelModal .label-controls,
+      body.printing-label #priceLabelModal .receipt-actions {
+        display: none !important;
+      }
+      body.printing-label #priceLabelModal .card {
+        box-shadow: none !important;
+        border: none !important;
+        padding: 0 !important;
+        max-width: 100% !important;
+      }
+    }
+
   </style>
 </head>
 <body>
@@ -1021,13 +1115,13 @@
                 type="text"
                 id="posSearch"
                 class="search-input"
-                placeholder="Scan barcode atau ketik nama/kode barang..."
+                placeholder="Tembak scanner USB/BT, scan barcode, atau ketik nama/kode..."
                 oninput="renderPosProducts()"
                 onkeydown="handleBarcodeEnter(event)"
               />
               <button type="button" class="btn-scan" onclick="openBarcodeScanner('pos')">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="8" x2="7" y2="16"/><line x1="10" y1="8" x2="10" y2="16"/><line x1="14" y1="8" x2="14" y2="16"/><line x1="17" y1="8" x2="17" y2="16"/></svg>
-                Scan Barcode
+                Scanner USB/BT &amp; Kamera
               </button>
             </div>
             <div class="cat-pills" id="posCategoryPills"></div>
@@ -1098,7 +1192,7 @@
             <input
               type="text"
               id="inBarcodeInput"
-              placeholder="Scan barcode kemasan (USB/Ketik + Enter)..."
+              placeholder="Tembak scanner USB/BT atau ketik kode + Enter..."
               onkeydown="if(event.key==='Enter'){ event.preventDefault(); handleScannedCode('masuk', this.value); this.value=''; }"
             />
             <button type="button" class="btn-scan" onclick="openBarcodeScanner('masuk')">
@@ -1169,6 +1263,18 @@
               <input type="text" id="inSupplier" placeholder="Contoh: Agen Sembako Pasar / Sales" />
             </div>
 
+            <div style="background:#f8fafc; border:1px solid var(--border); border-radius:10px; padding:10px 12px; margin-bottom:11px;">
+              <label style="display:flex; align-items:center; gap:8px; font-size:12px; font-weight:800; color:#0f172a; cursor:pointer;">
+                <input type="checkbox" id="inAutoPrintLabel" style="width:16px; height:16px; accent-color:var(--primary);" />
+                <span>🏷️ Cetak Label Harga setelah simpan barang masuk</span>
+              </label>
+              <div id="inLabelQtyRow" style="display:none; margin-top:8px; align-items:center; gap:8px;">
+                <label for="inLabelQty" style="font-size:11px; font-weight:700; color:var(--muted); white-space:nowrap;">Jumlah Label:</label>
+                <input type="number" id="inLabelQty" min="1" value="1" style="width:85px; padding:6px 8px; border:1.5px solid var(--border); border-radius:8px; font-size:12px; font-weight:800;" />
+                <span style="font-size:11px; color:var(--muted);">(Bisa disesuaikan pas preview)</span>
+              </div>
+            </div>
+
             <button type="submit" class="btn-primary">Simpan Barang Masuk &amp; Tambah Stok</button>
           </form>
         </div>
@@ -1224,7 +1330,7 @@
             <input
               type="text"
               id="outBarcodeInput"
-              placeholder="Scan barcode barang keluar..."
+              placeholder="Tembak scanner USB/BT barang keluar..."
               onkeydown="if(event.key==='Enter'){ event.preventDefault(); handleScannedCode('keluar', this.value); this.value=''; }"
             />
             <button type="button" class="btn-scan" onclick="openBarcodeScanner('keluar')">
@@ -1294,7 +1400,7 @@
           <input
             type="text"
             id="opnameBarcodeInput"
-            placeholder="Scan barcode atau ketik kode/nama barang untuk langsung fokus ke baris opname..."
+            placeholder="Tembak scanner USB/BT atau ketik kode/nama barang untuk fokus ke baris opname..."
             oninput="filterOpnameRows()"
             onkeydown="if(event.key==='Enter'){ event.preventDefault(); handleScannedCode('opname', this.value); }"
           />
@@ -1470,7 +1576,7 @@
   <div class="modal-bg" id="barcodeScannerModal">
     <div class="scanner-box">
       <div class="scanner-head">
-        <h3>📷 Pemindai Barcode Kemasan</h3>
+        <h3>🔌📷 Scanner Barcode (USB/BT &amp; Kamera)</h3>
         <span class="scanner-mode-tag" id="scannerTargetLabel">MODE KASIR</span>
       </div>
 
@@ -1481,7 +1587,7 @@
       </div>
 
       <div class="scanner-status" id="scannerStatusText">
-        Arahkan kamera ke barcode kemasan produk...
+        Siap menerima tembakan scanner USB/Bluetooth (otomatis + Enter) atau arahkan kamera ke barcode...
       </div>
 
       <label class="scanner-toggle-row" id="continuousScanRow">
@@ -1493,15 +1599,60 @@
         <input
           type="text"
           id="scannerManualCode"
-          placeholder="Atau ketik angka barcode di sini..."
+          placeholder="Tembak scanner USB/BT di sini atau ketik barcode..."
           onkeydown="if(event.key==='Enter'){ event.preventDefault(); submitManualScannerCode(); }"
         />
         <button type="button" onclick="submitManualScannerCode()">Proses</button>
       </div>
 
+      
+      <label class="btn-edit" style="width:100%; padding:10px; text-align:center; cursor:pointer; display:block; background:#1e293b; color:#e2e8f0; border:1px solid #334155;">
+        🖼️ Pilih / Foto Gambar Barcode
+        <input type="file" accept="image/*" capture="environment" style="display:none;" onchange="if(this.files && this.files[0]){ scanBarcodeFromImageFile(this.files[0]); this.value=''; }" />
+      </label>
+
       <button type="button" class="btn-danger" style="width:100%; padding:11px; font-size:13px;" onclick="closeBarcodeScanner()">
         ✕ Tutup Kamera Scanner
       </button>
+    </div>
+  </div>
+
+  <!-- MODAL CETAK LABEL HARGA -->
+  <div class="modal-bg" id="priceLabelModal">
+    <div class="card" style="width:100%; max-width:440px;">
+      <h2>🏷️ Cetak Label Harga Barang</h2>
+      <p style="font-size:12px; color:var(--muted); margin-bottom:10px;">
+        Atur jumlah label yang mau dicetak, lalu klik <b>Cetak Label</b>.
+      </p>
+
+      <div class="label-controls" style="display:grid; grid-template-columns:1fr 110px; gap:8px; margin-bottom:10px; align-items:end;">
+        <div class="field" style="margin-bottom:0;">
+          <label for="lblProdName">Nama di Label</label>
+          <input type="text" id="lblProdName" oninput="refreshPriceLabelPreview()" />
+        </div>
+        <div class="field" style="margin-bottom:0;">
+          <label for="lblCountInput">Jumlah Label</label>
+          <input type="number" id="lblCountInput" min="1" max="100" value="1" oninput="refreshPriceLabelPreview()" />
+        </div>
+      </div>
+
+      <div class="label-controls" style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
+        <div class="field" style="margin-bottom:0;">
+          <label for="lblPriceInput">Harga Jual (Rp)</label>
+          <input type="number" id="lblPriceInput" min="0" oninput="refreshPriceLabelPreview()" />
+        </div>
+        <div class="field" style="margin-bottom:0;">
+          <label for="lblCodeInput">Kode / Barcode</label>
+          <input type="text" id="lblCodeInput" oninput="refreshPriceLabelPreview()" />
+        </div>
+      </div>
+
+      <div class="label-sheet-preview" id="priceLabelSheet"></div>
+
+      <div class="receipt-actions">
+        <button type="button" class="btn-primary" style="flex:1;" onclick="printPriceLabels()">🖨️ Cetak Label</button>
+        <button type="button" class="btn-edit" style="flex:1;" onclick="closePriceLabelModal()">Tutup</button>
+      </div>
     </div>
   </div>
 
@@ -1710,7 +1861,7 @@
     }
 
     // =========================================
-    // MODUL PEMINDAI BARCODE (KAMERA + USB)
+    // MODUL PEMINDAI BARCODE (KAMERA + USB/BT)
     // =========================================
     var scannerStream = null;
     var scannerAnimFrame = null;
@@ -1839,7 +1990,7 @@
       document.getElementById("scannerTargetLabel").textContent = labelMap[scannerTargetMode] || "SCANNER";
       document.getElementById("continuousScanRow").style.display = scannerTargetMode === "pos" ? "flex" : "none";
       document.getElementById("scannerManualCode").value = "";
-      document.getElementById("scannerStatusText").textContent = "Membuka kamera HP... Izinkan akses kamera jika diminta.";
+      document.getElementById("scannerStatusText").textContent = "Siap menerima tembakan scanner USB/Bluetooth (otomatis + Enter) atau arahkan kamera ke barcode...";
       document.getElementById("barcodeScannerModal").classList.add("open");
 
       startCameraBarcodeDetection();
@@ -1851,7 +2002,7 @@
       var videoEl = document.getElementById("scannerVideo");
 
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        statusEl.textContent = "Kamera tidak didukung di browser ini. Gunakan ketik manual di bawah atau scanner USB.";
+        statusEl.textContent = "Kamera tidak didukung di browser ini. Gunakan scanner USB/BT atau ketik barcode di bawah.";
         return;
       }
 
@@ -1866,7 +2017,7 @@
       })
       .then(function() {
         if (!("BarcodeDetector" in window)) {
-          statusEl.textContent = "Kamera aktif, namun browser ini belum mendukung pembaca barcode otomatis. Gunakan Chrome Android terbaru, scanner USB, atau ketik angka barcode di bawah.";
+          statusEl.textContent = "Kamera aktif, namun browser ini belum mendukung pembaca barcode otomatis. Gunakan Chrome Android terbaru, scanner USB/BT, atau ketik angka barcode di bawah.";
           return;
         }
 
@@ -1874,7 +2025,7 @@
           formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "qr_code"]
         });
 
-        statusEl.textContent = "Arahkan kotak hijau ke barcode kemasan produk...";
+        statusEl.textContent = "Arahkan kotak hijau ke barcode kemasan produk atau tembak scanner USB/BT...";
 
         function scanLoop() {
           if (!scannerStream) return;
@@ -1915,7 +2066,7 @@
         scannerAnimFrame = requestAnimationFrame(scanLoop);
       })
       .catch(function() {
-        statusEl.textContent = "Izin kamera ditolak/tidak tersedia. Gunakan scanner USB atau ketik angka barcode di kolom bawah.";
+        statusEl.textContent = "Izin kamera ditolak/tidak tersedia. Gunakan scanner USB/BT atau ketik angka barcode di kolom bawah.";
       });
     }
 
@@ -1952,6 +2103,190 @@
         closeBarcodeScanner();
       }
     }
+
+
+    // Kamus barcode kemasan umum (termasuk GTIN/EAN/GS1 Aqua) agar nama produk otomatis terisi saat scan pertama
+    var KNOWN_BARCODES = {
+      "8996001600269": { name: "Aqua Air Mineral Botol 600ml", category: "Minuman", cost: 2300, price: 3500 },
+      "8996001600276": { name: "Aqua Air Mineral Botol 1500ml", category: "Minuman", cost: 4200, price: 6000 },
+      "8996001600252": { name: "Aqua Air Mineral Gelas 220ml", category: "Minuman", cost: 500, price: 1000 },
+      "122882003700438": { name: "Aqua Air Mineral Kemasan", category: "Minuman", cost: 2500, price: 4000 }
+    };
+
+    function normalizeBarcodeCandidates(rawCode) {
+      var raw = (rawCode || "").trim();
+      var candidates = [];
+      if (raw) candidates.push(raw);
+
+      // Bersihkan prefix GS1 seperti (90)md... atau ambil deretan angka
+      var cleanedPrefix = raw.replace(/^\(\d+\)[a-zA-Z]{0,4}/, "").trim();
+      if (cleanedPrefix && candidates.indexOf(cleanedPrefix) === -1) {
+        candidates.push(cleanedPrefix);
+      }
+
+      var digitsOnly = raw.replace(/\D+/g, "");
+      if (digitsOnly && candidates.indexOf(digitsOnly) === -1) {
+        candidates.push(digitsOnly);
+      }
+
+      // Jika GTIN-14 diawali 0, coba versi EAN-13 (13 digit)
+      if (digitsOnly.length === 14 && digitsOnly.charAt(0) === "0") {
+        var ean13 = digitsOnly.slice(1);
+        if (candidates.indexOf(ean13) === -1) candidates.push(ean13);
+      }
+
+      // Jika lebih dari 13 digit, ambil 13 digit terakhir (EAN-13) & 12 digit terakhir (UPC-A)
+      if (digitsOnly.length > 13) {
+        var tail13 = digitsOnly.slice(-13);
+        if (candidates.indexOf(tail13) === -1) candidates.push(tail13);
+      }
+      if (digitsOnly.length > 12) {
+        var tail12 = digitsOnly.slice(-12);
+        if (candidates.indexOf(tail12) === -1) candidates.push(tail12);
+      }
+
+      return candidates;
+    }
+
+    var origFindProductByBarcode = findProductByBarcode;
+    findProductByBarcode = function(rawCode) {
+      var cands = normalizeBarcodeCandidates(rawCode);
+      for (var i = 0; i < cands.length; i++) {
+        var found = origFindProductByBarcode(cands[i]);
+        if (found) return found;
+      }
+      return null;
+    };
+
+    function lookupKnownBarcodeMeta(rawCode) {
+      var cands = normalizeBarcodeCandidates(rawCode);
+      for (var i = 0; i < cands.length; i++) {
+        var key = cands[i];
+        if (KNOWN_BARCODES[key]) return KNOWN_BARCODES[key];
+      }
+      return null;
+    }
+
+    // Perbarui handleScannedCode khusus saat scan di Barang Masuk agar langsung mengisi nama produk jika dikenali
+    // serta memastikan inNewWrap tampil dan inExistingWrap tersembunyi saat mode 'new'
+    var origHandleScannedCodeForStockIn = handleScannedCode;
+    handleScannedCode = function(mode, rawCode) {
+      var code = (rawCode || "").trim();
+      if (!code) return;
+
+      if (mode === "masuk") {
+        var prod = findProductByBarcode(code);
+        var cands = normalizeBarcodeCandidates(code);
+        var cleanCode = (cands.find(function(c) { return /^\d{8,14}$/.test(c); }) || cands[0] || code).toUpperCase();
+
+        playBeepSound(true);
+        if (prod) {
+          document.getElementById("inMode").value = "existing";
+          if (typeof toggleStockInMode === "function") toggleStockInMode();
+          var exWrap = document.getElementById("inExistingWrap");
+          var nwWrap = document.getElementById("inNewWrap");
+          if (exWrap) exWrap.style.display = "";
+          if (nwWrap) nwWrap.style.display = "none";
+
+          document.getElementById("inProductSelect").value = prod.id;
+          prefillStockInPrices();
+          var qtyInp = document.getElementById("inQty");
+          qtyInp.focus();
+          showToast("📦 Barang ditemukan: " + prod.name + " (Stok: " + prod.stock + "). Isi jumlah masuk!");
+        } else {
+          document.getElementById("inMode").value = "new";
+          if (typeof toggleStockInMode === "function") toggleStockInMode();
+          var exWrap2 = document.getElementById("inExistingWrap");
+          var nwWrap2 = document.getElementById("inNewWrap");
+          if (exWrap2) exWrap2.style.display = "none";
+          if (nwWrap2) nwWrap2.style.display = "";
+
+          var meta = lookupKnownBarcodeMeta(code);
+          document.getElementById("inNewCode").value = cleanCode;
+          if (meta) {
+            document.getElementById("inNewCat").value = meta.category;
+            document.getElementById("inNewName").value = meta.name;
+            document.getElementById("inCostPrice").value = meta.cost;
+            document.getElementById("inSellPrice").value = meta.price;
+            var qtyEl = document.getElementById("inQty");
+            if (qtyEl) qtyEl.focus();
+            showToast("💧 Terdeteksi: " + meta.name + " (" + cleanCode + "). Isi Qty lalu simpan!");
+          } else {
+            document.getElementById("inNewName").value = "";
+            document.getElementById("inCostPrice").value = "";
+            document.getElementById("inSellPrice").value = "";
+            document.getElementById("inNewName").focus();
+            showToast("🆕 Barcode '" + cleanCode + "' belum ada di master. Ketik nama barang (misal: Aqua 600ml) & harga!");
+          }
+        }
+        return;
+      }
+
+      return origHandleScannedCodeForStockIn(mode, code);
+    };
+
+    // Dukungan tembakan Scanner USB / Bluetooth (Mode Keyboard HID) & pintasan F2
+    var currentScannerTab = "pos";
+    var origSwitchTabForScanner = switchTab;
+    switchTab = function(tabName, btnEl) {
+      currentScannerTab = tabName;
+      origSwitchTabForScanner(tabName, btnEl);
+      setTimeout(function() {
+        var focusMap = {
+          pos: "posSearch",
+          masuk: "inBarcodeInput",
+          keluar: "outBarcodeInput",
+          opname: "opnameBarcodeInput"
+        };
+        var el = document.getElementById(focusMap[tabName]);
+        if (el) el.focus();
+      }, 60);
+    };
+
+    var usbScanBuffer = "";
+    var usbLastKeyTime = 0;
+
+    document.addEventListener("keydown", function(e) {
+      if (e.key === "F2") {
+        e.preventDefault();
+        var focusMap = {
+          pos: "posSearch",
+          masuk: "inBarcodeInput",
+          keluar: "outBarcodeInput",
+          opname: "opnameBarcodeInput"
+        };
+        var el = document.getElementById(focusMap[currentScannerTab]);
+        if (el) el.focus();
+        showToast("🔌 Kotak scanner aktif! Silakan tembak barcode.");
+        return;
+      }
+
+      var tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : "";
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (document.getElementById("receiptModal").classList.contains("open")) return;
+      if (document.getElementById("editProductModal").classList.contains("open")) return;
+
+      var now = Date.now();
+      if (now - usbLastKeyTime > 120) {
+        usbScanBuffer = "";
+      }
+      usbLastKeyTime = now;
+
+      if (e.key === "Enter") {
+        if (usbScanBuffer.length >= 2) {
+          e.preventDefault();
+          var code = usbScanBuffer;
+          usbScanBuffer = "";
+          var modalOpen = document.getElementById("barcodeScannerModal").classList.contains("open");
+          handleScannedCode(modalOpen ? scannerTargetMode : currentScannerTab, code);
+        }
+        return;
+      }
+
+      if (e.key && e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
+        usbScanBuffer += e.key;
+      }
+    });
 
     function addToCart(prodId) {
       var prod = appState.products.find(function(p) { return p.id === prodId; });
@@ -2242,12 +2577,25 @@
         supplier: supplier
       });
 
+      var autoLblEl = document.getElementById("inAutoPrintLabel");
+      var wantLabel = !!(autoLblEl && autoLblEl.checked);
+      var lblQtyInp = document.getElementById("inLabelQty");
+      var lblCount = wantLabel ? Math.max(1, parseInt(lblQtyInp && lblQtyInp.value, 10) || qty || 1) : 1;
+
       document.getElementById("inQty").value = "";
       document.getElementById("inSupplier").value = "";
       document.getElementById("inNewCode").value = "";
       document.getElementById("inNewName").value = "";
+      if (autoLblEl) autoLblEl.checked = false;
+      var lblRow = document.getElementById("inLabelQtyRow");
+      if (lblRow) lblRow.style.display = "none";
+      if (lblQtyInp) lblQtyInp.value = "1";
+
       renderAll();
       showToast("Stok " + targetProd.name + " bertambah +" + qty + "!");
+      if (wantLabel) {
+        openPriceLabelModal(targetProd, lblCount);
+      }
     }
 
     function renderStockInHistory() {
@@ -2484,6 +2832,7 @@
           "<td>" + p.stock + "</td>" +
           "<td style='white-space:nowrap;'>" +
             "<button type='button' class='btn-edit' onclick=\"openEditModal('" + p.id + "')\">Edit</button> " +
+            "<button type='button' class='btn-edit' onclick=\"openPriceLabelModalById('" + p.id + "')\">Label</button> " +
             "<button type='button' class='btn-danger' onclick=\"deleteProduct('" + p.id + "')\">Hapus</button>" +
           "</td>";
         tbody.appendChild(tr);
@@ -2622,6 +2971,137 @@
       renderStockOutHistory();
       renderOpnameTable();
       renderMasterProducts();
+    }
+
+    
+    function toggleStockInMode() {
+      var modeEl = document.getElementById("inMode");
+      var mode = modeEl ? modeEl.value : "existing";
+      var exWrap = document.getElementById("inExistingWrap");
+      var nwWrap = document.getElementById("inNewWrap");
+      if (exWrap) exWrap.style.display = (mode === "existing") ? "" : "none";
+      if (nwWrap) nwWrap.style.display = (mode === "new") ? "" : "none";
+      if (mode === "existing" && typeof prefillStockInPrices === "function") {
+        prefillStockInPrices();
+      }
+    }
+
+    function scanBarcodeFromImageFile(file) {
+      if (!file) return;
+      var statusEl = document.getElementById("scannerStatusText");
+      if (!("BarcodeDetector" in window)) {
+        if (statusEl) {
+          statusEl.textContent = "Browser belum mendukung pembaca barcode otomatis. Ketik kode di kolom bawah lalu tekan Enter.";
+        }
+        showToast("Browser belum mendukung deteksi barcode otomatis. Ketik kode manual saja.");
+        return;
+      }
+
+      var img = new Image();
+      var url = URL.createObjectURL(file);
+      img.onload = function() {
+        var detector = new window.BarcodeDetector({
+          formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "qr_code"]
+        });
+        detector.detect(img)
+          .then(function(barcodes) {
+            URL.revokeObjectURL(url);
+            if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
+              var val = barcodes[0].rawValue.trim();
+              if (statusEl) statusEl.textContent = "Terbaca dari foto: " + val;
+              handleScannedCode(scannerTargetMode, val);
+              var keepOpen = scannerTargetMode === "pos" && document.getElementById("continuousScanCheck").checked;
+              if (!keepOpen) closeBarcodeScanner();
+            } else {
+              if (statusEl) statusEl.textContent = "Barcode tidak jelas di foto. Coba foto lebih dekat atau ketik kode di bawah.";
+              showToast("Barcode tidak terbaca dari foto.");
+            }
+          })
+          .catch(function() {
+            URL.revokeObjectURL(url);
+            showToast("Gagal membaca barcode dari foto.");
+          });
+      };
+      img.onerror = function() {
+        URL.revokeObjectURL(url);
+        showToast("Gagal memuat gambar.");
+      };
+      img.src = url;
+    }
+
+
+    (function initLabelCheckboxToggle() {
+      var chk = document.getElementById("inAutoPrintLabel");
+      var row = document.getElementById("inLabelQtyRow");
+      var qtyIn = document.getElementById("inQty");
+      var lblQty = document.getElementById("inLabelQty");
+      if (chk && row) {
+        chk.addEventListener("change", function() {
+          row.style.display = chk.checked ? "flex" : "none";
+          if (chk.checked && qtyIn && lblQty) {
+            var q = parseInt(qtyIn.value, 10);
+            if (!isNaN(q) && q > 0) lblQty.value = q;
+          }
+        });
+      }
+    })();
+
+    function openPriceLabelModalById(prodId) {
+      var p = appState.products.find(function(item) { return item.id === prodId; });
+      if (!p) return;
+      openPriceLabelModal(p, 1);
+    }
+
+    function openPriceLabelModal(prod, count) {
+      var n = Math.max(1, Math.min(100, parseInt(count, 10) || 1));
+      document.getElementById("lblProdName").value = prod ? prod.name : "";
+      document.getElementById("lblPriceInput").value = prod ? (prod.price || 0) : 0;
+      document.getElementById("lblCodeInput").value = prod ? (prod.code || "") : "";
+      document.getElementById("lblCountInput").value = n;
+      refreshPriceLabelPreview();
+      document.getElementById("priceLabelModal").classList.add("open");
+    }
+
+    function closePriceLabelModal() {
+      document.body.classList.remove("printing-label");
+      document.getElementById("priceLabelModal").classList.remove("open");
+    }
+
+    function refreshPriceLabelPreview() {
+      var name = (document.getElementById("lblProdName").value || "Nama Barang").trim();
+      var price = parseInt(document.getElementById("lblPriceInput").value, 10) || 0;
+      var code = (document.getElementById("lblCodeInput").value || "").trim();
+      var count = Math.max(1, Math.min(100, parseInt(document.getElementById("lblCountInput").value, 10) || 1));
+      var store = (appState && appState.settings && appState.settings.storeName) ? appState.settings.storeName : "WARUNG";
+
+      var sheet = document.getElementById("priceLabelSheet");
+      if (!sheet) return;
+      sheet.innerHTML = "";
+      for (var i = 0; i < count; i++) {
+        var card = document.createElement("div");
+        card.className = "price-label-card";
+        card.innerHTML =
+          "<div class='pl-store'>" + store + "</div>" +
+          "<div class='pl-name'>" + name + "</div>" +
+          "<div class='pl-price'>" + formatRupiah(price) + "</div>" +
+          (code ? "<div class='pl-code'>Kode: " + code + "</div>" : "");
+        sheet.appendChild(card);
+      }
+    }
+
+    function printPriceLabels() {
+      var modal = document.getElementById("priceLabelModal");
+      if (!modal.classList.contains("open")) {
+        modal.classList.add("open");
+      }
+      refreshPriceLabelPreview();
+      document.body.classList.add("printing-label");
+      setTimeout(function() {
+        window.print();
+        setTimeout(function() {
+          document.body.classList.remove("printing-label");
+        }, 250);
+      }, 80);
     }
 
     // Jalankan Aplikasi
